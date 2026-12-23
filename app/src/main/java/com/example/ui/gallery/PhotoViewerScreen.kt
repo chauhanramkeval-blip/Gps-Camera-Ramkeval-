@@ -115,6 +115,7 @@ fun PhotoViewerScreen(
       else -> {
         HorizontalPager(
           state = pagerState,
+          key = { page -> photos.getOrNull(page)?.id ?: page },
           modifier = Modifier.fillMaxSize(),
         ) { page ->
           val item = photos[page]
@@ -210,7 +211,7 @@ fun PhotoViewerScreen(
         if (pickedUri == null && currentPhoto != null) {
           ViewerActionButton(
             icon = Icons.Outlined.Info,
-            label = stringResource(R.string.photo_info_title).substringBefore(" "),
+            label = stringResource(R.string.action_info),
             onClick = { showInfoDialog = true },
             testTag = "info_photo_button",
           )

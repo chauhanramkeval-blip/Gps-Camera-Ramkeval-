@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
               when (event) {
                 CameraEvent.PhotoSaved -> getString(R.string.photo_saved_toast)
                 CameraEvent.PhotoSaveFailed -> getString(R.string.photo_save_failed)
-                CameraEvent.PhotoDeleted -> getString(R.string.action_delete)
+                CameraEvent.PhotoDeleted -> getString(R.string.photo_deleted_toast)
               }
             snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
           }

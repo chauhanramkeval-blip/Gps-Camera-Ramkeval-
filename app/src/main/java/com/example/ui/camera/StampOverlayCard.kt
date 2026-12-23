@@ -7,8 +7,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -237,11 +239,15 @@ private fun MinimalStampOverlay(
       .padding(horizontal = 18.dp, vertical = 14.dp)
       .testTag("live_stamp_card"),
   ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+      modifier = Modifier.height(IntrinsicSize.Min),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
       Box(
         modifier = Modifier
           .width(3.5.dp)
-          .height(if (customNote.isNotEmpty() || customTitle.isNotEmpty()) 78.dp else 58.dp)
+          .fillMaxHeight()
+          .padding(vertical = 2.dp)
           .clip(RoundedCornerShape(2.dp))
           .background(SurveyAmber)
       )
@@ -274,11 +280,11 @@ private fun MinimalStampOverlay(
             overflow = TextOverflow.Ellipsis,
           )
         }
-        if (settings.showCoordinates) {
-          val coordLine = listOfNotNull(
-            StampFormatters.formatCoordinates(snapshot.latitude, snapshot.longitude),
-            metaLine,
-          ).joinToString("  •  ")
+        val coordLine = listOfNotNull(
+          if (settings.showCoordinates) StampFormatters.formatCoordinates(snapshot.latitude, snapshot.longitude) else null,
+          metaLine,
+        ).joinToString("  •  ")
+        if (coordLine.isNotEmpty()) {
           Text(
             text = coordLine,
             style = MaterialTheme.typography.labelMedium.copy(
@@ -392,11 +398,11 @@ private fun FieldBannerStampCard(
             overflow = TextOverflow.Ellipsis,
           )
         }
-        if (settings.showCoordinates) {
-          val line = listOfNotNull(
-            StampFormatters.formatCoordinates(snapshot.latitude, snapshot.longitude),
-            metaLine,
-          ).joinToString("  •  ")
+        val line = listOfNotNull(
+          if (settings.showCoordinates) StampFormatters.formatCoordinates(snapshot.latitude, snapshot.longitude) else null,
+          metaLine,
+        ).joinToString("  •  ")
+        if (line.isNotEmpty()) {
           Text(
             text = line,
             style = MaterialTheme.typography.labelMedium,

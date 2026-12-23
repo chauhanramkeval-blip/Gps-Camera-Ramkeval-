@@ -6,16 +6,8 @@
     <string name="cd_stamp_settings">Open stamp style and note settings</string>
     <string name="cd_gallery_preview">Open last captured stamped photo</string>
     <string name="cd_close_viewer">Close photo viewer</string>
-    <string name="cd_share_photo">Share stamped photo</string>
-    <string name="cd_delete_photo">Delete stamped photo</string>
     <string name="cd_open_photo_picker">Browse device photos</string>
-    <string name="cd_photo_info">View photo details</string>
     <string name="cd_permission_hero">GPS camera compass illustration</string>
-    <string name="cd_mini_map_badge">Location mini-map badge</string>
-
-    <string name="flash_off">OFF</string>
-    <string name="flash_auto">AUTO</string>
-    <string name="flash_on">ON</string>
 
     <string name="gps_acquiring">Acquiring GPS…</string>
     <string name="gps_disabled">GPS Off</string>
@@ -26,7 +18,7 @@
     <string name="action_enable_location">Enable</string>
     <string name="action_open_settings">Open Settings</string>
     <string name="action_grant_permissions">Grant Access</string>
-    <string name="action_continue_without_gps">Continue</string>
+    <string name="action_info">Details</string>
 
     <string name="permission_title">Camera &amp; Location Access</string>
     <string name="permission_body">GeoStamp needs your camera to capture photos and your location to overlay accurate GPS coordinates, street addresses, and a mini-map badge.</string>
@@ -40,11 +32,8 @@
     <string name="settings_sheet_title">Stamp Customization</string>
     <string name="settings_style_label">Stamp Style</string>
     <string name="style_classic_dark">Classic Dark</string>
-    <string name="style_classic_dark_desc">Frosted card with mini-map</string>
     <string name="style_minimal">Minimal</string>
-    <string name="style_minimal_desc">Clean scrim with accent bar</string>
     <string name="style_field_report">Field Banner</string>
-    <string name="style_field_report_desc">Edge-to-edge survey strip</string>
     <string name="settings_custom_title_label">Custom Title</string>
     <string name="settings_custom_title_placeholder">e.g., Site Inspection</string>
     <string name="settings_custom_note_label">Custom Note</string>
@@ -59,6 +48,7 @@
     <string name="action_done">Done</string>
 
     <string name="photo_saved_toast">Saved to Pictures/GPSCamera</string>
+    <string name="photo_deleted_toast">Photo deleted</string>
     <string name="photo_save_failed">Failed to save photo</string>
     <string name="camera_init_error">Unable to start camera</string>
     <string name="viewer_title">Captured Photos</string>

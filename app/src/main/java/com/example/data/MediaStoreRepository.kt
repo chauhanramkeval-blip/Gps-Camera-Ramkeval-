@@ -98,7 +98,7 @@ class MediaStoreRepository(private val context: Context) {
         selectionArgs = arrayOf("%/$FOLDER_NAME/%")
       }
 
-      val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+      val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC, ${MediaStore.Images.Media._ID} DESC"
       try {
         context.contentResolver
           .query(

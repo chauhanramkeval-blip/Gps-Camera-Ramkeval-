@@ -81,19 +81,24 @@ class LocationAddressRepository(private val context: Context) {
       }
 
     try {
-      fusedClient.lastLocation.addOnSuccessListener { last ->
-        if (last != null) {
-          trySend(last)
+      fusedClient.lastLocation
+        .addOnSuccessListener { last ->
+          if (last != null) {
+            trySend(last)
+          }
         }
-      }
       fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
-    } catch (_: SecurityException) {
+    } catch (_: Exception) {
       close()
       return@callbackFlow
     }
 
     awaitClose {
-      fusedClient.removeLocationUpdates(callback)
+      try {
+        fusedClient.removeLocationUpdates(callback)
+      } catch (_: Exception) {
+        // Ignore cleanup failures if Play Services disconnected
+      }
     }
   }
 

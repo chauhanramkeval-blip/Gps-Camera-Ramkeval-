@@ -91,6 +91,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -143,6 +145,8 @@ fun CameraScreen(
   val view = LocalView.current
   val haptics = LocalHapticFeedback.current
   val scope = rememberCoroutineScope()
+  val cameraInitErrorText = stringResource(R.string.camera_init_error)
+  val photoSaveFailedText = stringResource(R.string.photo_save_failed)
 
   var showSettingsSheet by remember { mutableStateOf(false) }
   var cameraErrorMessage by remember { mutableStateOf<String?>(null) }
@@ -195,11 +199,14 @@ fun CameraScreen(
           val preview = Preview.Builder().build().also {
             it.setSurfaceProvider(previewView.surfaceProvider)
           }
+          val hasBack = cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+          val hasFront = cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
           val selector =
-            if (uiState.isFrontCamera && cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)) {
-              CameraSelector.DEFAULT_FRONT_CAMERA
-            } else {
-              CameraSelector.DEFAULT_BACK_CAMERA
+            when {
+              uiState.isFrontCamera && hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
+              hasBack -> CameraSelector.DEFAULT_BACK_CAMERA
+              hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
+              else -> throw IllegalStateException(cameraInitErrorText)
             }
           cameraProvider.unbindAll()
           boundCamera = cameraProvider.bindToLifecycle(
@@ -210,7 +217,7 @@ fun CameraScreen(
           )
           cameraErrorMessage = null
         } catch (e: Exception) {
-          cameraErrorMessage = e.localizedMessage ?: context.getString(R.string.camera_init_error)
+          cameraErrorMessage = e.localizedMessage ?: cameraInitErrorText
         }
       },
       ContextCompat.getMainExecutor(context),
@@ -246,7 +253,7 @@ fun CameraScreen(
               if (bitmap != null) {
                 onPhotoCaptured(bitmap, rotation, isFront)
               } else {
-                onCaptureError(context.getString(R.string.photo_save_failed))
+                onCaptureError(photoSaveFailedText)
               }
             } finally {
               image.close()
@@ -254,7 +261,7 @@ fun CameraScreen(
           }
 
           override fun onError(exception: ImageCaptureException) {
-            onCaptureError(exception.localizedMessage ?: context.getString(R.string.photo_save_failed))
+            onCaptureError(exception.localizedMessage ?: photoSaveFailedText)
           }
         },
       )
@@ -674,6 +681,7 @@ private fun ShutterButton(
   isCapturing: Boolean,
   onClick: () -> Unit,
 ) {
+  val shutterDesc = stringResource(R.string.cd_shutter_button)
   val interactionSource = remember { MutableInteractionSource() }
   val isPressed by interactionSource.collectIsPressedAsState()
   val scale by animateFloatAsState(
@@ -688,6 +696,7 @@ private fun ShutterButton(
       .scale(scale)
       .clip(CircleShape)
       .border(4.dp, Color.White, CircleShape)
+      .semantics { contentDescription = shutterDesc }
       .clickable(
         interactionSource = interactionSource,
         indication = null,
@@ -715,9 +724,21 @@ private fun ShutterButton(
   }
 }
 
+private const val MAX_OUTPUT_DIMENSION = 4096
+
 private fun imageProxyToBitmap(image: ImageProxy): Bitmap? {
   val buffer: ByteBuffer = image.planes.firstOrNull()?.buffer ?: return null
   val bytes = ByteArray(buffer.remaining())
   buffer.get(bytes)
-  return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+
+  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+  var sampleSize = 1
+  var maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+  while (maxDim > MAX_OUTPUT_DIMENSION) {
+    sampleSize *= 2
+    maxDim /= 2
+  }
+  val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+  return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
 }
