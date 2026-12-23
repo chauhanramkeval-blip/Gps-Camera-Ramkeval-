@@ -1,0 +1,6 @@
+{
+  "name": "GeoStamp",
+  "description": "Precision GPS timestamp camera that stamps live coordinates, street address, date/time, and a mini-map badge directly onto captured photos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
