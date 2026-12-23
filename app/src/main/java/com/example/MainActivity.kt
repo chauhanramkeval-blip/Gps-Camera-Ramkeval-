@@ -27,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.CaptureMode
 import com.example.ui.CameraEvent
 import com.example.ui.CameraViewModel
 import com.example.ui.camera.CameraScreen
@@ -81,7 +82,14 @@ class MainActivity : ComponentActivity() {
           viewModel.refreshLocationStatus()
         }
 
-        // Refresh permissions & GPS provider state when returning from system Settings
+        val audioPermissionLauncher = rememberLauncherForActivityResult(
+          contract = ActivityResultContracts.RequestPermission()
+        ) { granted ->
+          if (!granted) {
+            viewModel.onAudioPermissionDeniedSilent()
+          }
+        }
+
         DisposableEffect(lifecycleOwner) {
           val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -102,6 +110,9 @@ class MainActivity : ComponentActivity() {
               when (event) {
                 CameraEvent.PhotoSaved -> getString(R.string.photo_saved_toast)
                 CameraEvent.PhotoSaveFailed -> getString(R.string.photo_save_failed)
+                CameraEvent.VideoSaved -> getString(R.string.video_saved_toast)
+                CameraEvent.VideoSaveFailed -> getString(R.string.video_save_failed)
+                CameraEvent.AudioPermissionDeniedSilent -> getString(R.string.audio_denied_silent_toast)
                 CameraEvent.PhotoDeleted -> getString(R.string.photo_deleted_toast)
               }
             snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
@@ -144,7 +155,20 @@ class MainActivity : ComponentActivity() {
           else -> {
             CameraScreen(
               uiState = uiState,
+              stampRenderer = viewModel.stampRenderer,
               snackbarHostState = snackbarHostState,
+              onSelectCaptureMode = { mode ->
+                viewModel.setCaptureMode(mode)
+                if (mode == CaptureMode.VIDEO) {
+                  val hasAudio = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.RECORD_AUDIO,
+                  ) == PackageManager.PERMISSION_GRANTED
+                  if (!hasAudio) {
+                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                  }
+                }
+              },
               onCycleFlash = viewModel::cycleFlash,
               onToggleCameraLens = viewModel::toggleCameraLens,
               onOpenGallery = {
@@ -172,6 +196,11 @@ class MainActivity : ComponentActivity() {
                   snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
                 }
               },
+              onCreateVideoOutputOptions = viewModel::createVideoOutputOptions,
+              onRecordingStateChange = viewModel::setRecordingState,
+              onVideoSaved = viewModel::onVideoSaved,
+              onVideoSaveFailed = viewModel::onVideoSaveFailed,
+              onAudioPermissionDeniedSilent = viewModel::onAudioPermissionDeniedSilent,
               onSelectStyle = viewModel::setStyle,
               onCustomTitleChange = viewModel::setCustomTitle,
               onCustomNoteChange = viewModel::setCustomNote,
@@ -180,6 +209,8 @@ class MainActivity : ComponentActivity() {
               onToggleCoordinates = viewModel::setShowCoordinates,
               onToggleAccuracy = viewModel::setShowAccuracy,
               onToggleAltitude = viewModel::setShowAltitude,
+              onToggleManualDateTime = viewModel::setUseManualDateTime,
+              onManualDateTimeChange = viewModel::setManualDateTimeMillis,
             )
           }
         }

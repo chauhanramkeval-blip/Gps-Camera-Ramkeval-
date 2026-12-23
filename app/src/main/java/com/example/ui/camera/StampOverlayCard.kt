@@ -183,14 +183,37 @@ private fun ClassicDarkStampCard(
         )
       }
 
-      Text(
-        text = StampFormatters.formatTimestamp(snapshot.timestampMillis),
-        style = MaterialTheme.typography.labelSmall,
-        fontSize = 10.5.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
+      val displayTime = settings.effectiveTimestampMillis(snapshot.timestampMillis)
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(
+          text = StampFormatters.formatTimestamp(displayTime),
+          style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+          ),
+          color = Color.White,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f, fill = false),
+        )
+        if (settings.useManualDateTime) {
+          Text(
+            text = stringResource(R.string.manual_badge),
+            style = MaterialTheme.typography.labelSmall.copy(
+              fontWeight = FontWeight.Bold,
+              fontSize = 8.5.sp,
+            ),
+            color = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier
+              .clip(RoundedCornerShape(4.dp))
+              .background(SurveyAmber)
+              .padding(horizontal = 4.dp, vertical = 1.dp),
+          )
+        }
+      }
 
       if (customNote.isNotEmpty()) {
         Text(
@@ -295,16 +318,38 @@ private fun MinimalStampOverlay(
             overflow = TextOverflow.Ellipsis,
           )
         }
-        Text(
-          text = StampFormatters.formatTimestamp(snapshot.timestampMillis),
-          style = MaterialTheme.typography.labelSmall.copy(
-            color = Color.White.copy(alpha = 0.88f),
-            fontSize = 10.5.sp,
-            shadow = textShadow,
-          ),
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+        val displayTime = settings.effectiveTimestampMillis(snapshot.timestampMillis)
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(
+            text = StampFormatters.formatTimestamp(displayTime),
+            style = MaterialTheme.typography.labelSmall.copy(
+              color = Color.White,
+              fontWeight = FontWeight.Bold,
+              fontSize = 11.sp,
+              shadow = textShadow,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+          )
+          if (settings.useManualDateTime) {
+            Text(
+              text = stringResource(R.string.manual_badge),
+              style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 8.5.sp,
+              ),
+              color = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(SurveyAmber)
+                .padding(horizontal = 4.dp, vertical = 1.dp),
+            )
+          }
+        }
         if (customNote.isNotEmpty()) {
           Text(
             text = customNote,
@@ -411,14 +456,37 @@ private fun FieldBannerStampCard(
             overflow = TextOverflow.Ellipsis,
           )
         }
-        Text(
-          text = StampFormatters.formatTimestamp(snapshot.timestampMillis),
-          style = MaterialTheme.typography.labelSmall,
-          fontSize = 10.sp,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+        val displayTime = settings.effectiveTimestampMillis(snapshot.timestampMillis)
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(
+            text = StampFormatters.formatTimestamp(displayTime),
+            style = MaterialTheme.typography.labelSmall.copy(
+              fontWeight = FontWeight.Bold,
+              fontSize = 10.5.sp,
+            ),
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+          )
+          if (settings.useManualDateTime) {
+            Text(
+              text = stringResource(R.string.manual_badge),
+              style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 8.5.sp,
+              ),
+              color = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(SurveyAmber)
+                .padding(horizontal = 4.dp, vertical = 1.dp),
+            )
+          }
+        }
         if (customNote.isNotEmpty()) {
           Text(
             text = customNote,

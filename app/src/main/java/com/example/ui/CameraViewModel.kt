@@ -4,10 +4,11 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.location.Location
 import android.net.Uri
+import androidx.camera.video.MediaStoreOutputOptions
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.CaptureMode
 import com.example.data.CapturedPhoto
-import com.example.data.FlashOption
 import com.example.data.GpsSnapshot
 import com.example.data.LocationAddressRepository
 import com.example.data.LocationFixState
@@ -33,8 +34,11 @@ import kotlinx.coroutines.withContext
 data class CameraUiState(
   val gpsSnapshot: GpsSnapshot = GpsSnapshot(),
   val settings: StampSettings = StampSettings(),
+  val captureMode: CaptureMode = CaptureMode.PHOTO,
   val isFrontCamera: Boolean = false,
   val isCapturing: Boolean = false,
+  val isRecording: Boolean = false,
+  val recordingDurationMillis: Long = 0L,
   val recentPhotos: List<CapturedPhoto> = emptyList(),
   val hasLocationPermission: Boolean = false,
   val isGpsEnabled: Boolean = true,
@@ -46,6 +50,9 @@ data class CameraUiState(
 sealed interface CameraEvent {
   data object PhotoSaved : CameraEvent
   data object PhotoSaveFailed : CameraEvent
+  data object VideoSaved : CameraEvent
+  data object VideoSaveFailed : CameraEvent
+  data object AudioPermissionDeniedSilent : CameraEvent
   data object PhotoDeleted : CameraEvent
 }
 
@@ -54,7 +61,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
   private val locationRepo = LocationAddressRepository(application)
   private val settingsRepo = SettingsRepository(application)
   private val mediaRepo = MediaStoreRepository(application)
-  private val stampRenderer = StampRenderer(application)
+  val stampRenderer = StampRenderer(application)
 
   private val _uiState = MutableStateFlow(
     CameraUiState(
@@ -192,12 +199,18 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  fun setCaptureMode(mode: CaptureMode) {
+    if (_uiState.value.isRecording || _uiState.value.isCapturing) return
+    _uiState.update { it.copy(captureMode = mode) }
+  }
+
   fun cycleFlash() {
     val next = _uiState.value.settings.flashOption.next()
     viewModelScope.launch { settingsRepo.setFlashOption(next) }
   }
 
   fun toggleCameraLens() {
+    if (_uiState.value.isRecording) return
     _uiState.update { it.copy(isFrontCamera = !it.isFrontCamera) }
   }
 
@@ -233,8 +246,49 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     viewModelScope.launch { settingsRepo.setShowAltitude(enabled) }
   }
 
+  fun setUseManualDateTime(enabled: Boolean) {
+    viewModelScope.launch { settingsRepo.setUseManualDateTime(enabled) }
+  }
+
+  fun setManualDateTimeMillis(millis: Long) {
+    viewModelScope.launch { settingsRepo.setManualDateTimeMillis(millis) }
+  }
+
   fun setCapturing(capturing: Boolean) {
     _uiState.update { it.copy(isCapturing = capturing) }
+  }
+
+  fun setRecordingState(recording: Boolean, durationMillis: Long = 0L) {
+    _uiState.update {
+      it.copy(
+        isRecording = recording,
+        recordingDurationMillis = durationMillis,
+      )
+    }
+  }
+
+  fun createVideoOutputOptions(): MediaStoreOutputOptions =
+    mediaRepo.createVideoOutputOptions(System.currentTimeMillis())
+
+  fun onVideoSaved() {
+    viewModelScope.launch {
+      _uiState.update { it.copy(isRecording = false, recordingDurationMillis = 0L) }
+      refreshCapturedPhotos()
+      _events.emit(CameraEvent.VideoSaved)
+    }
+  }
+
+  fun onVideoSaveFailed() {
+    viewModelScope.launch {
+      _uiState.update { it.copy(isRecording = false, recordingDurationMillis = 0L) }
+      _events.emit(CameraEvent.VideoSaveFailed)
+    }
+  }
+
+  fun onAudioPermissionDeniedSilent() {
+    viewModelScope.launch {
+      _events.emit(CameraEvent.AudioPermissionDeniedSilent)
+    }
   }
 
   fun processAndSaveCapture(
@@ -244,15 +298,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
   ) {
     val snapshot = _uiState.value.gpsSnapshot
     val settings = _uiState.value.settings
-    val captureTime = System.currentTimeMillis()
+    val fileTimestamp = System.currentTimeMillis()
+    val stampTimestamp = settings.effectiveTimestampMillis(fileTimestamp)
 
     viewModelScope.launch {
       _uiState.update { it.copy(isCapturing = true) }
       val savedPhoto =
         withContext(Dispatchers.Default) {
           val oriented = stampRenderer.rotateAndMirror(rawBitmap, rotationDegrees, mirrorHorizontally)
-          val stamped = stampRenderer.burnStamp(oriented, snapshot, settings, captureTime)
-          val saved = mediaRepo.saveStampedBitmap(stamped, captureTime)
+          val stamped = stampRenderer.burnStamp(oriented, snapshot, settings, stampTimestamp)
+          val saved = mediaRepo.saveStampedBitmap(stamped, fileTimestamp)
           if (stamped !== rawBitmap && !stamped.isRecycled) stamped.recycle()
           if (oriented !== rawBitmap && oriented !== stamped && !oriented.isRecycled) oriented.recycle()
           if (!rawBitmap.isRecycled) rawBitmap.recycle()
@@ -264,7 +319,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
           isCapturing = false,
           recentPhotos =
             if (savedPhoto != null) {
-              listOf(savedPhoto) + state.recentPhotos.filterNot { it.id == savedPhoto.id }
+              listOf(savedPhoto) + state.recentPhotos.filterNot { it.id == savedPhoto.id && it.isVideo == savedPhoto.isVideo }
             } else {
               state.recentPhotos
             },

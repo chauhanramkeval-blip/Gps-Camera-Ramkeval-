@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,8 @@ class SettingsRepository(private val context: Context) {
     val SHOW_ACCURACY = booleanPreferencesKey("show_accuracy")
     val SHOW_ALTITUDE = booleanPreferencesKey("show_altitude")
     val FLASH_OPTION = stringPreferencesKey("flash_option")
+    val USE_MANUAL_DATE_TIME = booleanPreferencesKey("use_manual_date_time")
+    val MANUAL_DATE_TIME_MILLIS = longPreferencesKey("manual_date_time_millis")
   }
 
   val settingsFlow: Flow<StampSettings> =
@@ -48,6 +51,8 @@ class SettingsRepository(private val context: Context) {
           showAccuracy = prefs[Keys.SHOW_ACCURACY] ?: true,
           showAltitude = prefs[Keys.SHOW_ALTITUDE] ?: false,
           flashOption = FlashOption.fromKey(prefs[Keys.FLASH_OPTION]),
+          useManualDateTime = prefs[Keys.USE_MANUAL_DATE_TIME] ?: false,
+          manualDateTimeMillis = prefs[Keys.MANUAL_DATE_TIME_MILLIS] ?: System.currentTimeMillis(),
         )
       }
 
@@ -85,5 +90,18 @@ class SettingsRepository(private val context: Context) {
 
   suspend fun setFlashOption(flashOption: FlashOption) {
     context.stampDataStore.edit { it[Keys.FLASH_OPTION] = flashOption.storageKey }
+  }
+
+  suspend fun setUseManualDateTime(enabled: Boolean) {
+    context.stampDataStore.edit { prefs ->
+      prefs[Keys.USE_MANUAL_DATE_TIME] = enabled
+      if (enabled && prefs[Keys.MANUAL_DATE_TIME_MILLIS] == null) {
+        prefs[Keys.MANUAL_DATE_TIME_MILLIS] = System.currentTimeMillis()
+      }
+    }
+  }
+
+  suspend fun setManualDateTimeMillis(millis: Long) {
+    context.stampDataStore.edit { it[Keys.MANUAL_DATE_TIME_MILLIS] = millis }
   }
 }

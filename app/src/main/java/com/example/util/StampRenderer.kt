@@ -38,10 +38,8 @@ private object StampColors {
   val MAP_MAJOR_ROAD = "#3D4E61".toColorInt()
   val TEXT_ICE = "#F4F6F8".toColorInt()
   val TEXT_COORD = "#E3E8EF".toColorInt()
-  val TEXT_TIME = "#B8C2CE".toColorInt()
   val TEXT_NOTE = "#DCE3EC".toColorInt()
   val TEXT_MINIMAL = "#EEF2F6".toColorInt()
-  val TEXT_SLATE = "#CBD5E1".toColorInt()
 }
 
 object MiniMapCanvasPainter {
@@ -66,7 +64,6 @@ object MiniMapCanvasPainter {
     }
 
     canvas.withClip(clipPath) {
-      // Base dark cartographic terrain fill
       val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = LinearGradient(
           bounds.left,
@@ -80,13 +77,11 @@ object MiniMapCanvasPainter {
       }
       drawRect(bounds, bgPaint)
 
-      // Deterministic subtle map offset derived from coordinates
       val seedLat = latitude ?: 18.5204
       val seedLon = longitude ?: 73.8567
       val fracX = ((abs(seedLon * 1000.0) % 1.0)).toFloat()
       val fracY = ((abs(seedLat * 1000.0) % 1.0)).toFloat()
 
-      // Subtle green park blocks
       val parkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = StampColors.MAP_PARK
         style = Paint.Style.FILL
@@ -116,7 +111,6 @@ object MiniMapCanvasPainter {
         parkPaint,
       )
 
-      // Secondary street grid
       val minorRoadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = StampColors.MAP_MINOR_ROAD
         strokeWidth = (min(w, h) * 0.022f).coerceAtLeast(1f)
@@ -136,7 +130,6 @@ object MiniMapCanvasPainter {
         y += step
       }
 
-      // Major arterial roads
       val majorRoadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = StampColors.MAP_MAJOR_ROAD
         strokeWidth = (min(w, h) * 0.055f).coerceAtLeast(2f)
@@ -162,7 +155,6 @@ object MiniMapCanvasPainter {
       val cy = bounds.centerY()
       val pinColor = if (hasLock && isHighAccuracy) lockColor else accentColor
 
-      // Radar / accuracy halo rings
       val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = pinColor
         alpha = 46
@@ -178,7 +170,6 @@ object MiniMapCanvasPainter {
       }
       drawCircle(cx, cy, min(w, h) * 0.26f, ringPaint)
 
-      // Classic teardrop GPS pin anchored slightly above center
       val pinRadius = min(w, h) * 0.145f
       val tipY = cy + pinRadius * 0.45f
       val headCenterY = tipY - pinRadius * 1.95f
@@ -227,7 +218,6 @@ object MiniMapCanvasPainter {
       }
       drawCircle(cx, headCenterY, pinRadius * 0.42f, holePaint)
 
-      // North compass chip in top-right corner
       val northPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = StampColors.TEXT_NOTE
         textSize = (min(w, h) * 0.135f).coerceAtLeast(8f)
@@ -242,7 +232,6 @@ object MiniMapCanvasPainter {
       )
     }
 
-    // Crisp outer border
     val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.argb(115, 255, 255, 255)
       strokeWidth = (min(w, h) * 0.02f).coerceAtLeast(1f)
@@ -297,16 +286,37 @@ class StampRenderer(private val context: Context) {
         baseBitmap.copy(Bitmap.Config.ARGB_8888, true)
       }
     val canvas = Canvas(output)
-    val w = output.width.toFloat()
-    val h = output.height.toFloat()
-    val unit = min(w, h)
-
-    when (settings.style) {
-      StampStyle.CLASSIC_DARK -> drawClassicDark(canvas, w, h, unit, snapshot, settings, captureTimestampMillis)
-      StampStyle.MINIMAL_TRANSPARENT -> drawMinimalTransparent(canvas, w, h, unit, snapshot, settings, captureTimestampMillis)
-      StampStyle.FIELD_REPORT -> drawFieldBanner(canvas, w, h, unit, snapshot, settings, captureTimestampMillis)
-    }
+    drawStampOnCanvas(
+      canvas = canvas,
+      width = output.width.toFloat(),
+      height = output.height.toFloat(),
+      snapshot = snapshot,
+      settings = settings,
+      timestampMillis = captureTimestampMillis,
+    )
     return output
+  }
+
+  /**
+   * Renders the selected GPS stamp card onto any Canvas (photo Bitmap or CameraX OverlayEffect frame).
+   */
+  fun drawStampOnCanvas(
+    canvas: Canvas,
+    width: Float,
+    height: Float,
+    snapshot: GpsSnapshot,
+    settings: StampSettings,
+    timestampMillis: Long,
+  ) {
+    val unit = min(width, height)
+    when (settings.style) {
+      StampStyle.CLASSIC_DARK ->
+        drawClassicDark(canvas, width, height, unit, snapshot, settings, timestampMillis)
+      StampStyle.MINIMAL_TRANSPARENT ->
+        drawMinimalTransparent(canvas, width, height, unit, snapshot, settings, timestampMillis)
+      StampStyle.FIELD_REPORT ->
+        drawFieldBanner(canvas, width, height, unit, snapshot, settings, timestampMillis)
+    }
   }
 
   private fun buildLines(
@@ -334,7 +344,11 @@ class StampRenderer(private val context: Context) {
       customTitle = settings.customTitle.trim().takeIf { it.isNotEmpty() },
       customNote = settings.customNote.trim().takeIf { it.isNotEmpty() },
       addressLine = if (settings.showAddress) address else null,
-      coordinatesLine = if (settings.showCoordinates) StampFormatters.formatCoordinates(snapshot.latitude, snapshot.longitude) else null,
+      coordinatesLine = if (settings.showCoordinates) {
+        StampFormatters.formatCoordinates(snapshot.latitude, snapshot.longitude)
+      } else {
+        null
+      },
       timestampLine = StampFormatters.formatTimestamp(timestampMillis),
       metaLine = metaParts.joinToString("  •  ").takeIf { it.isNotEmpty() },
     )
@@ -374,9 +388,10 @@ class StampRenderer(private val context: Context) {
       textSize = unit * 0.025f
     }
     val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      typeface = monoRegular
-      color = StampColors.TEXT_TIME
-      textSize = unit * 0.024f
+      typeface = Typeface.DEFAULT_BOLD
+      isFakeBoldText = true
+      color = Color.WHITE
+      textSize = unit * 0.026f
     }
     val notePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
       typeface = sansRegular
@@ -413,7 +428,6 @@ class StampRenderer(private val context: Context) {
     val cardRect = RectF(outerMargin, cardTop, w - outerMargin, h - outerMargin)
     val cardRadius = unit * 0.032f
 
-    // Card background
     val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.argb(198, 11, 13, 16)
       style = Paint.Style.FILL
@@ -427,7 +441,6 @@ class StampRenderer(private val context: Context) {
     }
     canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardBorder)
 
-    // Left mini-map thumbnail
     if (settings.showMapBadge) {
       val mapTop = cardRect.centerY() - mapSize / 2f
       val mapRect = RectF(cardRect.left + pad, mapTop, cardRect.left + pad + mapSize, mapTop + mapSize)
@@ -442,7 +455,6 @@ class StampRenderer(private val context: Context) {
       )
     }
 
-    // Text stack
     val textLeft = cardRect.left + pad + mapSize + mapGap
     var yCursor = cardRect.centerY() - totalTextHeight / 2f
     for ((layout, gap) in blocks) {
@@ -487,6 +499,13 @@ class StampRenderer(private val context: Context) {
       textSize = unit * 0.026f
       setShadowLayer(unit * 0.01f, 0f, unit * 0.003f, Color.argb(210, 0, 0, 0))
     }
+    val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+      typeface = Typeface.DEFAULT_BOLD
+      isFakeBoldText = true
+      color = Color.WHITE
+      textSize = unit * 0.028f
+      setShadowLayer(unit * 0.01f, 0f, unit * 0.003f, Color.argb(220, 0, 0, 0))
+    }
     val notePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
       typeface = sansRegular
       color = StampColors.TEXT_COORD
@@ -505,14 +524,13 @@ class StampRenderer(private val context: Context) {
     if (coordMeta.isNotEmpty()) {
       blocks.add(makeLayout(coordMeta, monoPaint, textWidth, 1) to unit * 0.006f)
     }
-    blocks.add(makeLayout(content.timestampLine, monoPaint, textWidth, 1) to unit * 0.006f)
+    blocks.add(makeLayout(content.timestampLine, timePaint, textWidth, 1) to unit * 0.006f)
     content.customNote?.let {
       blocks.add(makeLayout(it, notePaint, textWidth, 2) to 0f)
     }
 
     val totalHeight = blocks.sumOf { (layout, gap) -> (layout.height + gap).toDouble() }.toFloat()
 
-    // Subtle bottom gradient scrim for guaranteed legibility
     val scrimTop = h - totalHeight - outerMargin * 3.0f
     val scrimPaint = Paint().apply {
       shader = LinearGradient(
@@ -528,7 +546,6 @@ class StampRenderer(private val context: Context) {
     canvas.drawRect(0f, scrimTop, w, h, scrimPaint)
 
     val topY = h - outerMargin - totalHeight
-    // Vertical amber accent bar
     val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = StampColors.AMBER
       style = Paint.Style.FILL
@@ -583,9 +600,10 @@ class StampRenderer(private val context: Context) {
       textSize = unit * 0.025f
     }
     val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-      typeface = monoRegular
-      color = StampColors.TEXT_SLATE
-      textSize = unit * 0.023f
+      typeface = Typeface.DEFAULT_BOLD
+      isFakeBoldText = true
+      color = Color.WHITE
+      textSize = unit * 0.025f
     }
     val notePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
       typeface = sansRegular
@@ -613,14 +631,12 @@ class StampRenderer(private val context: Context) {
     val totalHeight = bodyHeight + headerHeight
     val stripTop = h - totalHeight
 
-    // Body dark bar
     val bgPaint = Paint().apply {
       color = Color.argb(232, 11, 13, 16)
       style = Paint.Style.FILL
     }
     canvas.drawRect(0f, stripTop + headerHeight, w, h, bgPaint)
 
-    // Amber top header band
     val headerPaintBg = Paint().apply {
       color = StampColors.AMBER
       style = Paint.Style.FILL

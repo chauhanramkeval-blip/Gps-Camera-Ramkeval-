@@ -1,5 +1,6 @@
 package com.example.ui.camera
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,30 +19,43 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material.icons.outlined.Title
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,8 +67,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.StampFormatters
 import com.example.data.StampSettings
 import com.example.data.StampStyle
+import java.util.Calendar
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,9 +85,13 @@ fun StampSettingsSheet(
   onToggleCoordinates: (Boolean) -> Unit,
   onToggleAccuracy: (Boolean) -> Unit,
   onToggleAltitude: (Boolean) -> Unit,
+  onToggleManualDateTime: (Boolean) -> Unit,
+  onManualDateTimeChange: (Long) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  var showDatePicker by remember { mutableStateOf(false) }
+  var showTimePicker by remember { mutableStateOf(false) }
 
   ModalBottomSheet(
     onDismissRequest = onDismiss,
@@ -143,6 +164,94 @@ fun StampSettingsSheet(
           onClick = { onSelectStyle(StampStyle.FIELD_REPORT) },
           modifier = Modifier.weight(1f).testTag("style_field_report_button"),
         )
+      }
+
+      Spacer(modifier = Modifier.height(20.dp))
+      Text(
+        text = stringResource(R.string.settings_datetime_label),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Spacer(modifier = Modifier.height(6.dp))
+
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(16.dp))
+          .background(MaterialTheme.colorScheme.surfaceVariant)
+      ) {
+        FieldToggleRow(
+          icon = Icons.Outlined.Schedule,
+          label = stringResource(R.string.settings_use_manual_datetime),
+          checked = settings.useManualDateTime,
+          onCheckedChange = onToggleManualDateTime,
+          testTag = "toggle_manual_datetime",
+        )
+
+        AnimatedVisibility(visible = settings.useManualDateTime) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Text(
+              text = StampFormatters.formatTimestamp(settings.manualDateTimeMillis),
+              style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp,
+              ),
+              color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.testTag("manual_datetime_preview"),
+            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              OutlinedButton(
+                onClick = { showDatePicker = true },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                  .weight(1f)
+                  .height(48.dp)
+                  .testTag("pick_date_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.CalendarToday,
+                  contentDescription = null,
+                  modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.action_pick_date))
+              }
+              OutlinedButton(
+                onClick = { showTimePicker = true },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                  .weight(1f)
+                  .height(48.dp)
+                  .testTag("pick_time_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.Schedule,
+                  contentDescription = null,
+                  modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.action_pick_time))
+              }
+            }
+          }
+        }
+
+        if (!settings.useManualDateTime) {
+          Text(
+            text = stringResource(R.string.settings_live_time_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 48.dp, end = 16.dp, bottom = 12.dp),
+          )
+        }
       }
 
       Spacer(modifier = Modifier.height(20.dp))
@@ -278,6 +387,108 @@ fun StampSettingsSheet(
       }
     }
   }
+
+  if (showDatePicker) {
+    val initialUtcMillis = remember(settings.manualDateTimeMillis) {
+      localMillisToUtcDatePickerMillis(settings.manualDateTimeMillis)
+    }
+    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
+    DatePickerDialog(
+      onDismissRequest = { showDatePicker = false },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            datePickerState.selectedDateMillis?.let { utcDateMillis ->
+              val updated = mergeDateIntoLocalMillis(settings.manualDateTimeMillis, utcDateMillis)
+              onManualDateTimeChange(updated)
+            }
+            showDatePicker = false
+          },
+          modifier = Modifier.testTag("confirm_date_picker_button"),
+        ) {
+          Text(stringResource(R.string.action_set))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showDatePicker = false }) {
+          Text(stringResource(R.string.action_cancel))
+        }
+      },
+    ) {
+      DatePicker(state = datePickerState)
+    }
+  }
+
+  if (showTimePicker) {
+    val cal = remember(settings.manualDateTimeMillis) {
+      Calendar.getInstance().apply { timeInMillis = settings.manualDateTimeMillis }
+    }
+    val timePickerState = rememberTimePickerState(
+      initialHour = cal.get(Calendar.HOUR_OF_DAY),
+      initialMinute = cal.get(Calendar.MINUTE),
+      is24Hour = false,
+    )
+    AlertDialog(
+      onDismissRequest = { showTimePicker = false },
+      containerColor = MaterialTheme.colorScheme.surface,
+      title = { Text(stringResource(R.string.picker_time_title)) },
+      text = {
+        Box(
+          modifier = Modifier.fillMaxWidth(),
+          contentAlignment = Alignment.Center,
+        ) {
+          TimePicker(state = timePickerState)
+        }
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            val updated = Calendar.getInstance().apply {
+              timeInMillis = settings.manualDateTimeMillis
+              set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+              set(Calendar.MINUTE, timePickerState.minute)
+              set(Calendar.SECOND, 0)
+              set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            onManualDateTimeChange(updated)
+            showTimePicker = false
+          },
+          modifier = Modifier.testTag("confirm_time_picker_button"),
+        ) {
+          Text(stringResource(R.string.action_set))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showTimePicker = false }) {
+          Text(stringResource(R.string.action_cancel))
+        }
+      },
+    )
+  }
+}
+
+private fun localMillisToUtcDatePickerMillis(localMillis: Long): Long {
+  val localCal = Calendar.getInstance().apply { timeInMillis = localMillis }
+  return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+    clear()
+    set(
+      localCal.get(Calendar.YEAR),
+      localCal.get(Calendar.MONTH),
+      localCal.get(Calendar.DAY_OF_MONTH),
+    )
+  }.timeInMillis
+}
+
+private fun mergeDateIntoLocalMillis(baseLocalMillis: Long, selectedUtcMillis: Long): Long {
+  val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+    timeInMillis = selectedUtcMillis
+  }
+  return Calendar.getInstance().apply {
+    timeInMillis = baseLocalMillis
+    set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+    set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+    set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
+  }.timeInMillis
 }
 
 @Composable
@@ -300,7 +511,6 @@ private fun StyleOptionCard(
       .padding(10.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    // Visual miniature schematic of each stamp style
     Box(
       modifier = Modifier
         .fillMaxWidth()

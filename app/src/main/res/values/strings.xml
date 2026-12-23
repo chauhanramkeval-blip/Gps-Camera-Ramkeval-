@@ -65,4 +65,26 @@
     <string name="info_folder">Folder</string>
     <string name="info_captured">Captured</string>
     <string name="info_folder_value">Pictures/GPSCamera</string>
+    <string name="info_video_folder_value">Movies/GPSCamera</string>
+
+    <string name="mode_photo">PHOTO</string>
+    <string name="mode_video">VIDEO</string>
+    <string name="cd_record_video">Start video recording with GPS stamp</string>
+    <string name="cd_stop_video">Stop video recording</string>
+    <string name="video_saved_toast">Saved video to Movies/GPSCamera</string>
+    <string name="video_save_failed">Failed to save video</string>
+    <string name="audio_denied_silent_toast">Mic permission denied — recording without audio</string>
+    <string name="viewer_title_media">Captured Media</string>
+    <string name="delete_video_dialog_title">Delete video?</string>
+    <string name="delete_video_dialog_body">This will permanently remove the stamped MP4 video from Movies/GPSCamera.</string>
+
+    <string name="settings_datetime_label">Date &amp; Time</string>
+    <string name="settings_use_manual_datetime">Use Manual Date &amp; Time</string>
+    <string name="settings_live_time_hint">Using live system date &amp; time</string>
+    <string name="action_pick_date">Pick Date</string>
+    <string name="action_pick_time">Pick Time</string>
+    <string name="action_set">Set</string>
+    <string name="picker_time_title">Select Time</string>
+    <string name="manual_badge">MANUAL</string>
+    <string name="video_badge">VIDEO</string>
 </resources>

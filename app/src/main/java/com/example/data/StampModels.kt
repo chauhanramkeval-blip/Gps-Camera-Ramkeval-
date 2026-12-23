@@ -6,6 +6,11 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
+enum class CaptureMode {
+  PHOTO,
+  VIDEO,
+}
+
 enum class StampStyle(val storageKey: String, val displayName: String) {
   CLASSIC_DARK("classic_dark", "Classic Dark"),
   MINIMAL_TRANSPARENT("minimal_transparent", "Minimal"),
@@ -45,7 +50,12 @@ data class StampSettings(
   val showAccuracy: Boolean = true,
   val showAltitude: Boolean = false,
   val flashOption: FlashOption = FlashOption.OFF,
-)
+  val useManualDateTime: Boolean = false,
+  val manualDateTimeMillis: Long = System.currentTimeMillis(),
+) {
+  fun effectiveTimestampMillis(liveTimestampMillis: Long): Long =
+    if (useManualDateTime) manualDateTimeMillis else liveTimestampMillis
+}
 
 enum class LocationFixState {
   PERMISSION_NEEDED,
@@ -78,6 +88,8 @@ data class CapturedPhoto(
   val uri: Uri,
   val displayName: String,
   val dateAddedMillis: Long,
+  val isVideo: Boolean = false,
+  val durationMillis: Long = 0L,
 )
 
 object StampFormatters {
@@ -115,4 +127,16 @@ object StampFormatters {
 
   fun formatAltitude(altitudeMeters: Double?): String =
     if (altitudeMeters != null) "${altitudeMeters.toInt()} m elev" else "— m"
+
+  fun formatRecordingDuration(elapsedMillis: Long): String {
+    val totalSeconds = (elapsedMillis / 1_000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+      String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+    } else {
+      String.format(Locale.US, "%02d:%02d", minutes, seconds)
+    }
+  }
 }

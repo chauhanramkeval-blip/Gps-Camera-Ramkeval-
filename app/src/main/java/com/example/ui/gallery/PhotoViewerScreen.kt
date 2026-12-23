@@ -3,6 +3,7 @@ package com.example.ui.gallery
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -33,6 +34,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -46,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,12 +66,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.CapturedPhoto
 import com.example.data.StampFormatters
+import com.example.ui.theme.SurveyAmber
 
 @Composable
 fun PhotoViewerScreen(
@@ -89,7 +97,7 @@ fun PhotoViewerScreen(
   )
 
   val pagerState = rememberPagerState(pageCount = { photos.size.coerceAtLeast(1) })
-  val currentPhoto = photos.getOrNull(pagerState.currentPage.coerceIn(0, (photos.size - 1).coerceAtLeast(0)))
+  val currentItem = photos.getOrNull(pagerState.currentPage.coerceIn(0, (photos.size - 1).coerceAtLeast(0)))
 
   val topInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
 
@@ -100,13 +108,13 @@ fun PhotoViewerScreen(
   ) {
     when {
       pickedUri != null -> {
-        ZoomablePhotoPage(uri = pickedUri!!, contentDescription = stringResource(R.string.viewer_title))
+        ZoomablePhotoPage(uri = pickedUri!!, contentDescription = stringResource(R.string.viewer_title_media))
       }
       photos.isEmpty() -> {
         EmptyGalleryState(
           onBrowseGallery = {
             photoPickerLauncher.launch(
-              PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+              PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
             )
           },
           modifier = Modifier.align(Alignment.Center),
@@ -115,19 +123,25 @@ fun PhotoViewerScreen(
       else -> {
         HorizontalPager(
           state = pagerState,
-          key = { page -> photos.getOrNull(page)?.id ?: page },
+          key = { page ->
+            val item = photos.getOrNull(page)
+            if (item != null) "${item.isVideo}_${item.id}" else page
+          },
           modifier = Modifier.fillMaxSize(),
         ) { page ->
           val item = photos[page]
-          ZoomablePhotoPage(
-            uri = item.uri,
-            contentDescription = item.displayName,
-          )
+          if (item.isVideo) {
+            VideoPlayerPage(uri = item.uri)
+          } else {
+            ZoomablePhotoPage(
+              uri = item.uri,
+              contentDescription = item.displayName,
+            )
+          }
         }
       }
     }
 
-    // Top App Bar
     Row(
       modifier = Modifier
         .fillMaxWidth()
@@ -155,18 +169,42 @@ fun PhotoViewerScreen(
       }
 
       Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = if (pickedUri != null) {
-            stringResource(R.string.viewer_browse_gallery)
-          } else {
-            stringResource(R.string.viewer_title)
-          },
-          style = MaterialTheme.typography.titleMedium,
-          color = Color.White,
-        )
-        if (pickedUri == null && currentPhoto != null) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           Text(
-            text = "${pagerState.currentPage + 1} / ${photos.size}  •  ${StampFormatters.formatDateShort(currentPhoto.dateAddedMillis)}",
+            text = if (pickedUri != null) {
+              stringResource(R.string.viewer_browse_gallery)
+            } else {
+              stringResource(R.string.viewer_title_media)
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+          )
+          if (pickedUri == null && currentItem?.isVideo == true) {
+            Text(
+              text = stringResource(R.string.video_badge),
+              style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 9.sp,
+              ),
+              color = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(SurveyAmber)
+                .padding(horizontal = 5.dp, vertical = 2.dp),
+            )
+          }
+        }
+        if (pickedUri == null && currentItem != null) {
+          val extra = if (currentItem.isVideo && currentItem.durationMillis > 0L) {
+            "  •  ${StampFormatters.formatRecordingDuration(currentItem.durationMillis)}"
+          } else {
+            ""
+          }
+          Text(
+            text = "${pagerState.currentPage + 1} / ${photos.size}  •  ${StampFormatters.formatDateShort(currentItem.dateAddedMillis)}$extra",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -176,7 +214,7 @@ fun PhotoViewerScreen(
       IconButton(
         onClick = {
           photoPickerLauncher.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
           )
         },
         modifier = Modifier.testTag("open_photo_picker_button"),
@@ -189,8 +227,8 @@ fun PhotoViewerScreen(
       }
     }
 
-    // Bottom action bar when showing a photo
-    val activeUri = pickedUri ?: currentPhoto?.uri
+    val activeUri = pickedUri ?: currentItem?.uri
+    val activeMime = if (pickedUri == null && currentItem?.isVideo == true) "video/mp4" else "image/jpeg"
     if (activeUri != null) {
       Row(
         modifier = Modifier
@@ -205,10 +243,10 @@ fun PhotoViewerScreen(
         ViewerActionButton(
           icon = Icons.Outlined.Share,
           label = stringResource(R.string.action_share),
-          onClick = { sharePhoto(context, activeUri) },
+          onClick = { shareMedia(context, activeUri, activeMime) },
           testTag = "share_photo_button",
         )
-        if (pickedUri == null && currentPhoto != null) {
+        if (pickedUri == null && currentItem != null) {
           ViewerActionButton(
             icon = Icons.Outlined.Info,
             label = stringResource(R.string.action_info),
@@ -227,17 +265,21 @@ fun PhotoViewerScreen(
     }
   }
 
-  if (showDeleteDialog && currentPhoto != null) {
+  if (showDeleteDialog && currentItem != null) {
     AlertDialog(
       onDismissRequest = { showDeleteDialog = false },
       containerColor = MaterialTheme.colorScheme.surface,
-      title = { Text(stringResource(R.string.delete_dialog_title)) },
-      text = { Text(stringResource(R.string.delete_dialog_body)) },
+      title = {
+        Text(stringResource(if (currentItem.isVideo) R.string.delete_video_dialog_title else R.string.delete_dialog_title))
+      },
+      text = {
+        Text(stringResource(if (currentItem.isVideo) R.string.delete_video_dialog_body else R.string.delete_dialog_body))
+      },
       confirmButton = {
         TextButton(
           onClick = {
             showDeleteDialog = false
-            onDeletePhoto(currentPhoto.uri)
+            onDeletePhoto(currentItem.uri)
           },
           modifier = Modifier.testTag("confirm_delete_button"),
         ) {
@@ -252,16 +294,19 @@ fun PhotoViewerScreen(
     )
   }
 
-  if (showInfoDialog && currentPhoto != null) {
+  if (showInfoDialog && currentItem != null) {
     AlertDialog(
       onDismissRequest = { showInfoDialog = false },
       containerColor = MaterialTheme.colorScheme.surface,
       title = { Text(stringResource(R.string.photo_info_title)) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          InfoLine(stringResource(R.string.info_filename), currentPhoto.displayName)
-          InfoLine(stringResource(R.string.info_folder), stringResource(R.string.info_folder_value))
-          InfoLine(stringResource(R.string.info_captured), StampFormatters.formatTimestamp(currentPhoto.dateAddedMillis))
+          InfoLine(stringResource(R.string.info_filename), currentItem.displayName)
+          InfoLine(
+            stringResource(R.string.info_folder),
+            stringResource(if (currentItem.isVideo) R.string.info_video_folder_value else R.string.info_folder_value),
+          )
+          InfoLine(stringResource(R.string.info_captured), StampFormatters.formatTimestamp(currentItem.dateAddedMillis))
         }
       },
       confirmButton = {
@@ -270,6 +315,83 @@ fun PhotoViewerScreen(
         }
       },
     )
+  }
+}
+
+@Composable
+private fun VideoPlayerPage(uri: Uri) {
+  var isPlaying by remember(uri) { mutableStateOf(false) }
+  var videoViewRef by remember(uri) { mutableStateOf<VideoView?>(null) }
+
+  DisposableEffect(uri) {
+    onDispose {
+      videoViewRef?.stopPlayback()
+    }
+  }
+
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .clickable {
+        val vv = videoViewRef ?: return@clickable
+        if (vv.isPlaying) {
+          vv.pause()
+          isPlaying = false
+        } else {
+          vv.start()
+          isPlaying = true
+        }
+      },
+    contentAlignment = Alignment.Center,
+  ) {
+    AndroidView(
+      factory = { ctx ->
+        VideoView(ctx).apply {
+          setVideoURI(uri)
+          setOnPreparedListener { mp ->
+            mp.isLooping = true
+            seekTo(1)
+          }
+          setOnCompletionListener { isPlaying = false }
+          videoViewRef = this
+        }
+      },
+      modifier = Modifier.fillMaxSize(),
+    )
+
+    if (!isPlaying) {
+      Box(
+        modifier = Modifier
+          .size(68.dp)
+          .clip(CircleShape)
+          .background(Color.Black.copy(alpha = 0.62f)),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.Filled.PlayArrow,
+          contentDescription = stringResource(R.string.video_badge),
+          tint = Color.White,
+          modifier = Modifier.size(38.dp),
+        )
+      }
+    } else {
+      Box(
+        modifier = Modifier
+          .align(Alignment.TopEnd)
+          .padding(top = 88.dp, end = 16.dp)
+          .size(36.dp)
+          .clip(CircleShape)
+          .background(Color.Black.copy(alpha = 0.5f)),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.Filled.Pause,
+          contentDescription = null,
+          tint = Color.White,
+          modifier = Modifier.size(20.dp),
+        )
+      }
+    }
   }
 }
 
@@ -400,9 +522,9 @@ private fun InfoLine(label: String, value: String) {
   }
 }
 
-private fun sharePhoto(context: Context, uri: Uri) {
+private fun shareMedia(context: Context, uri: Uri, mimeType: String) {
   val intent = Intent(Intent.ACTION_SEND).apply {
-    type = "image/jpeg"
+    type = mimeType
     putExtra(Intent.EXTRA_STREAM, uri)
     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
   }
